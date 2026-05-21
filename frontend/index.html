@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LectureLens — AI Lecture Notes Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=JetBrains+Mono:wght@300;400;500&family=Instrument+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: rgba(255,255,255,0.07);
+    --accent: #7c6dfa;
+    --accent2: #f0a060;
+    --accent3: #60d4b0;
+    --text: #e8e8f0;
+    --text-dim: #7878a0;
+    --text-dimmer: #404060;
+    --danger: #f06060;
+    --success: #60d4a0;
+    --mono: 'JetBrains Mono', monospace;
+    --serif: 'Playfair Display', serif;
+    --sans: 'Instrument Sans', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.6;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Noise overlay ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  /* ── Grid lines ── */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,109,250,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,109,250,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Header ── */
+  header {
+    position: relative;
+    z-index: 10;
+    padding: 28px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .logo-word {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-word span { color: var(--accent); }
+
+  .logo-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+    padding: 2px 8px;
+    border-radius: 3px;
+  }
+
+  .header-right {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dimmer);
+    display: flex;
+    gap: 24px;
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    background: var(--success);
+    border-radius: 50%;
+    margin-right: 6px;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* ── Main layout ── */
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 60px 24px 120px;
+  }
+
+  /* ── Hero ── */
+  .hero {
+    text-align: center;
+    margin-bottom: 64px;
+    animation: fadeUp 0.8s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .hero-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  .hero h1 {
+    font-family: var(--serif);
+    font-size: clamp(38px, 6vw, 64px);
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: -1.5px;
+    margin-bottom: 20px;
+  }
+
+  .hero h1 em {
+    font-style: italic;
+    color: var(--accent2);
+  }
+
+  .hero p {
+    font-size: 16px;
+    color: var(--text-dim);
+    max-width: 520px;
+    margin: 0 auto;
+    line-height: 1.7;
+  }
+
+  /* ── Upload Zone ── */
+  .upload-zone {
+    border: 1.5px dashed rgba(124,109,250,0.35);
+    border-radius: 16px;
+    padding: 56px 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    background: rgba(124,109,250,0.03);
+    position: relative;
+    overflow: hidden;
+    animation: fadeUp 0.8s 0.15s ease both;
+    margin-bottom: 32px;
+  }
+
+  .upload-zone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 0%, rgba(124,109,250,0.1), transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+
+  .upload-zone:hover,
+  .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(124,109,250,0.06);
+  }
+
+  .upload-zone:hover::before,
+  .upload-zone.drag-over::before {
+    opacity: 1;
+  }
+
+  .upload-icon {
+    width: 56px; height: 56px;
+    margin: 0 auto 20px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(124,109,250,0.2), rgba(240,160,96,0.1));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px;
+    border: 1px solid rgba(124,109,250,0.2);
+    pointer-events: none;
+  }
+
+  .upload-zone h3 {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    font-family: var(--serif);
+    pointer-events: none;
+  }
+
+  .upload-zone p {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-bottom: 20px;
+    pointer-events: none;
+  }
+
+  .upload-formats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 24px;
+    pointer-events: none;
+  }
+
+  .fmt-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-dimmer);
+    letter-spacing: 1px;
+  }
+
+  #file-input { display: none; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 28px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: none;
+    font-family: var(--sans);
+    letter-spacing: 0.3px;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+  }
+
+  .btn-primary:hover {
+    background: #6a5de8;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(124,109,250,0.35);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+
+  .btn-ghost:hover {
+    border-color: rgba(255,255,255,0.2);
+    color: var(--text);
+    background: rgba(255,255,255,0.04);
+  }
+
+  /* ── Selected File ── */
+  .selected-file {
+    display: none;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.4s ease both;
+  }
+
+  .selected-file.visible { display: flex; }
+
+  .file-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, rgba(96,212,176,0.2), rgba(124,109,250,0.2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  .file-info { flex: 1; }
+  .file-name { font-size: 14px; font-weight: 500; margin-bottom: 2px; }
+  .file-size { font-family: var(--mono); font-size: 11px; color: var(--text-dim); }
+
+  .process-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 40px;
+    animation: fadeUp 0.4s 0.1s ease both;
+  }
+
+  /* ── Progress ── */
+  .progress-card {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 32px;
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .progress-card.visible { display: block; }
+
+  .progress-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .progress-title {
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .progress-pct {
+    font-family: var(--mono);
+    font-size: 24px;
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .progress-bar-track {
+    height: 6px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 6px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.6s ease;
+    width: 0%;
+    box-shadow: 0 0 12px rgba(124,109,250,0.5);
+  }
+
+  .progress-stage {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  /* ── Results ── */
+  .results-section {
+    display: none;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .results-section.visible { display: block; }
+
+  .results-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 32px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .results-title {
+    font-family: var(--serif);
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+  }
+
+  .results-title span { color: var(--accent); }
+
+  .meta-badges {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .badge.accent { border-color: rgba(124,109,250,0.3); color: var(--accent); background: rgba(124,109,250,0.08); }
+  .badge.orange { border-color: rgba(240,160,96,0.3); color: var(--accent2); background: rgba(240,160,96,0.08); }
+  .badge.green  { border-color: rgba(96,212,176,0.3); color: var(--accent3); background: rgba(96,212,176,0.08); }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 4px;
+    margin-bottom: 28px;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 10px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: 7px;
+    transition: all 0.2s;
+    color: var(--text-dim);
+    font-family: var(--sans);
+    border: none;
+    background: none;
+  }
+
+  .tab.active {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    margin-bottom: 16px;
+    transition: border-color 0.2s;
+  }
+
+  .card:hover { border-color: rgba(255,255,255,0.12); }
+
+  .card-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 12px;
+  }
+
+  .card-title {
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    color: var(--text);
+  }
+
+  .card-text {
+    color: var(--text-dim);
+    font-size: 14px;
+    line-height: 1.75;
+  }
+
+  /* Summary card */
+  .summary-card {
+    background: linear-gradient(135deg, rgba(124,109,250,0.08), rgba(240,160,96,0.04));
+    border: 1px solid rgba(124,109,250,0.2);
+    border-radius: 14px;
+    padding: 28px;
+    margin-bottom: 24px;
+  }
+
+  /* Definition grid */
+  .def-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+  }
+
+  .def-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    border-top: 2px solid rgba(240,160,96,0.4);
+  }
+
+  .def-term {
+    font-family: var(--serif);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent2);
+    margin-bottom: 8px;
+  }
+
+  .def-text {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+
+  /* Question cards */
+  .q-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    border-left: 2px solid rgba(96,212,176,0.4);
+  }
+
+  .q-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent3);
+    font-weight: 500;
+    min-width: 28px;
+    padding-top: 2px;
+  }
+
+  .q-text {
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.6;
+  }
+
+  /* Transcript */
+  .transcript-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.9;
+    max-height: 400px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+  }
+
+  .transcript-box::-webkit-scrollbar { width: 4px; }
+  .transcript-box::-webkit-scrollbar-track { background: transparent; }
+  .transcript-box::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+
+  /* Metrics */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    text-align: center;
+  }
+
+  .metric-value {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 500;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+
+  .metric-label {
+    font-size: 11px;
+    color: var(--text-dimmer);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  /* Error */
+  .error-card {
+    background: rgba(240,96,96,0.07);
+    border: 1px solid rgba(240,96,96,0.25);
+    border-radius: 14px;
+    padding: 24px;
+    margin-bottom: 24px;
+    display: none;
+  }
+
+  .error-card.visible { display: block; }
+  .error-card h3 { color: var(--danger); font-family: var(--serif); margin-bottom: 8px; }
+  .error-card p { color: var(--text-dim); font-size: 13px; font-family: var(--mono); }
+
+  /* Download */
+  .download-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-dimmer);
+    font-size: 14px;
+    font-style: italic;
+  }
+
+  /* ── Footer ── */
+  footer {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 32px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dimmer);
+  }
+
+  footer a { color: var(--accent); text-decoration: none; }
+
+  @media (max-width: 600px) {
+    header { padding: 20px; }
+    .header-right { display: none; }
+    main { padding: 40px 16px 80px; }
+    .results-header { flex-direction: column; align-items: flex-start; gap: 14px; }
+    .meta-badges { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-word">Lecture<span>Lens</span></span>
+    <span class="logo-tag">v1.0</span>
+  </div>
+  <div class="header-right">
+    <span><span class="status-dot"></span>LOCAL SERVER</span>
+    <span>WHISPER + DISTILBART</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- Hero -->
+  <div class="hero">
+    <p class="hero-label">// AI-Powered Lecture Processing</p>
+    <h1>Turn lectures into<br/><em>structured notes</em></h1>
+    <p>Upload any lecture audio or video. Get hierarchical notes, key definitions, and exam-ready questions — powered by Whisper and distilBART running locally on your machine.</p>
+  </div>
+
+  <!-- Upload Zone -->
+  <div class="upload-zone" id="upload-zone">
+    <div class="upload-icon">🎙️</div>
+    <h3>Drop your lecture here</h3>
+    <p>Audio or video file, up to 500MB</p>
+    <div class="upload-formats">
+      <span class="fmt-tag">MP3</span><span class="fmt-tag">MP4</span>
+      <span class="fmt-tag">WAV</span><span class="fmt-tag">M4A</span>
+      <span class="fmt-tag">OGG</span><span class="fmt-tag">WEBM</span>
+      <span class="fmt-tag">MKV</span><span class="fmt-tag">FLAC</span>
+    </div>
+    <button class="btn btn-primary" id="browse-btn">
+      📂 Browse Files
+    </button>
+    <input type="file" id="file-input" accept=".mp3,.mp4,.wav,.m4a,.ogg,.webm,.mkv,.avi,.flac"/>
+  </div>
+
+  <!-- Selected File -->
+  <div class="selected-file" id="selected-file">
+    <div class="file-icon">🎬</div>
+    <div class="file-info">
+      <div class="file-name" id="file-name-label">—</div>
+      <div class="file-size" id="file-size-label">—</div>
+    </div>
+  </div>
+
+  <!-- Process Row -->
+  <div class="process-row" id="process-row" style="display:none;">
+    <button class="btn btn-primary" id="process-btn" onclick="startProcessing()">
+      ⚡ Generate Notes
+    </button>
+    <button class="btn btn-ghost" onclick="resetAll()">✕ Clear</button>
+  </div>
+
+  <!-- Error -->
+  <div class="error-card" id="error-card">
+    <h3>⚠ Processing Error</h3>
+    <p id="error-msg">An error occurred.</p>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-card" id="progress-card">
+    <div class="progress-header">
+      <div class="progress-title">Processing Lecture...</div>
+      <div class="progress-pct" id="progress-pct">0%</div>
+    </div>
+    <div class="progress-bar-track">
+      <div class="progress-bar-fill" id="progress-bar"></div>
+    </div>
+    <div class="progress-stage" id="progress-stage">Initializing...</div>
+  </div>
+
+  <!-- Results -->
+  <div class="results-section" id="results-section">
+    <div class="results-header">
+      <div class="results-title">Your <span>Notes</span></div>
+      <div class="meta-badges" id="meta-badges"></div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('summary')">📋 Summary</button>
+      <button class="tab" onclick="switchTab('definitions')">📖 Definitions</button>
+      <button class="tab" onclick="switchTab('questions')">❓ Exam Questions</button>
+      <button class="tab" onclick="switchTab('transcript')">📝 Transcript</button>
+      <button class="tab" onclick="switchTab('metrics')">📊 Metrics</button>
+    </div>
+
+    <!-- Summary Tab -->
+    <div class="tab-panel active" id="tab-summary">
+      <div class="summary-card">
+        <div class="card-label">// Combined Summary</div>
+        <p class="card-text" id="combined-summary-text">—</p>
+      </div>
+      <div id="sections-container"></div>
+    </div>
+
+    <!-- Definitions Tab -->
+    <div class="tab-panel" id="tab-definitions">
+      <div class="def-grid" id="defs-grid"></div>
+    </div>
+
+    <!-- Questions Tab -->
+    <div class="tab-panel" id="tab-questions">
+      <div id="questions-list"></div>
+    </div>
+
+    <!-- Transcript Tab -->
+    <div class="tab-panel" id="tab-transcript">
+      <div class="card-label" style="margin-bottom:14px;">// Full Transcript</div>
+      <div class="transcript-box" id="transcript-box">—</div>
+    </div>
+
+    <!-- Metrics Tab -->
+    <div class="tab-panel" id="tab-metrics">
+      <div class="card-label" style="margin-bottom:16px;">// Evaluation Scores</div>
+      <div class="metrics-grid" id="metrics-grid"></div>
+      <div class="card" style="margin-top:16px;">
+        <div class="card-label">// What these mean</div>
+        <p class="card-text" style="font-size:13px; line-height:1.8;">
+          <strong style="color:var(--text)">ROUGE-1</strong> — Unigram overlap between original and summary.<br/>
+          <strong style="color:var(--text)">ROUGE-2</strong> — Bigram overlap, measures phrase-level similarity.<br/>
+          <strong style="color:var(--text)">ROUGE-L</strong> — Longest common subsequence, captures sentence structure.<br/>
+          <strong style="color:var(--text)">Scores</strong> range 0–1. Higher = more content preserved from the lecture.
+        </p>
+      </div>
+    </div>
+
+    <!-- Download row -->
+    <div class="download-row">
+      <button class="btn btn-ghost" onclick="downloadJSON()">⬇ Download JSON</button>
+      <button class="btn btn-ghost" onclick="downloadMarkdown()">⬇ Download Markdown</button>
+      <button class="btn btn-ghost" onclick="resetAll()">↺ Process Another</button>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  LectureLens — AI Lecture-to-Notes Engine &nbsp;·&nbsp;
+  Built with <a href="#">FastAPI</a> + <a href="#">Whisper</a> + <a href="#">distilBART</a> &nbsp;·&nbsp;
+  Runs 100% locally
+</footer>
+
+<script>
+const API = 'http://localhost:8000/api';
+let selectedFile = null;
+let currentJobId = null;
+let pollInterval = null;
+let resultData = null;
+
+// ── File Handling ──────────────────────────────────────────────
+
+document.getElementById('file-input').addEventListener('change', e => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+// Browse button — separate from zone click to avoid conflicts
+document.getElementById('browse-btn').addEventListener('click', e => {
+  e.stopPropagation();
+  document.getElementById('file-input').click();
+});
+
+// ── Drag & Drop ───────────────────────────────────────────────
+
+const zone = document.getElementById('upload-zone');
+
+zone.addEventListener('dragenter', e => {
+  e.preventDefault();
+  e.stopPropagation();
+  zone.classList.add('drag-over');
+});
+
+zone.addEventListener('dragover', e => {
+  e.preventDefault();
+  e.stopPropagation();
+  // Required to allow drop
+  e.dataTransfer.dropEffect = 'copy';
+  zone.classList.add('drag-over');
+});
+
+zone.addEventListener('dragleave', e => {
+  e.preventDefault();
+  e.stopPropagation();
+  // Only remove highlight when cursor truly leaves the zone,
+  // not when moving between child elements inside it
+  if (!zone.contains(e.relatedTarget)) {
+    zone.classList.remove('drag-over');
+  }
+});
+
+zone.addEventListener('drop', e => {
+  e.preventDefault();
+  e.stopPropagation();
+  zone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) handleFile(file);
+});
+
+// ── Handle File ───────────────────────────────────────────────
+
+function handleFile(file) {
+  selectedFile = file;
+  document.getElementById('file-name-label').textContent = file.name;
+  document.getElementById('file-size-label').textContent = formatSize(file.size);
+  document.getElementById('selected-file').classList.add('visible');
+  document.getElementById('process-row').style.display = 'flex';
+  hideError();
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+// ── Processing ─────────────────────────────────────────────────
+
+async function startProcessing() {
+  if (!selectedFile) return;
+
+  const btn = document.getElementById('process-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Uploading...';
+  hideError();
+
+  const formData = new FormData();
+  formData.append('file', selectedFile);
+
+  try {
+    const res = await fetch(`${API}/upload`, { method: 'POST', body: formData });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || 'Upload failed');
+    }
+    const data = await res.json();
+    currentJobId = data.job_id;
+
+    // Redirect to summary page with job ID
+    window.location.href = `summary.html?job_id=${currentJobId}`;
+  } catch (err) {
+    showError(err.message);
+    btn.disabled = false;
+    btn.textContent = '⚡ Generate Notes';
+  }
+}
+
+function startPolling() {
+  pollInterval = setInterval(async () => {
+    try {
+      const res = await fetch(`${API}/status/${currentJobId}`);
+      const job = await res.json();
+
+      updateProgress(job.progress, job.stage);
+
+      if (job.status === 'completed') {
+        clearInterval(pollInterval);
+        const result = await fetch(`${API}/result/${currentJobId}`).then(r => r.json());
+        resultData = result;
+        showResults(result);
+      } else if (job.status === 'failed') {
+        clearInterval(pollInterval);
+        hideProgress();
+        showError(job.error || 'Processing failed. Check backend logs.');
+        document.getElementById('process-row').style.display = 'flex';
+        document.getElementById('upload-zone').style.display = 'block';
+      }
+    } catch (e) {
+      clearInterval(pollInterval);
+      showError('Could not connect to backend. Is the server running?');
+    }
+  }, 2000);
+}
+
+// ── Progress ──────────────────────────────────────────────────
+
+function showProgress() {
+  document.getElementById('progress-card').classList.add('visible');
+}
+
+function hideProgress() {
+  document.getElementById('progress-card').classList.remove('visible');
+}
+
+function updateProgress(pct, stage) {
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent = pct + '%';
+  document.getElementById('progress-stage').textContent = stage;
+}
+
+// ── Results ───────────────────────────────────────────────────
+
+function showResults(data) {
+  hideProgress();
+  document.getElementById('results-section').classList.add('visible');
+
+  // Meta badges
+  const meta = data.metadata || {};
+  document.getElementById('meta-badges').innerHTML = `
+    <span class="badge accent">🌐 ${meta.language || 'auto'}</span>
+    <span class="badge orange">⏱ ${meta.estimated_duration_minutes || '?'} min</span>
+    <span class="badge green">📄 ${meta.total_words || '?'} words</span>
+    <span class="badge">🔢 ${meta.total_segments || '?'} segments</span>
+  `;
+
+  // Combined summary
+  document.getElementById('combined-summary-text').textContent = data.combined_summary || '—';
+
+  // Sections
+  const sc = document.getElementById('sections-container');
+  sc.innerHTML = '';
+  (data.sections || []).forEach(s => {
+    sc.innerHTML += `
+      <div class="card">
+        <div class="card-label">// ${s.section}</div>
+        <p class="card-text">${s.summary}</p>
+      </div>
+    `;
+  });
+
+  // Definitions
+  const dg = document.getElementById('defs-grid');
+  if ((data.key_definitions || []).length === 0) {
+    dg.innerHTML = '<div class="empty-state">No definitions detected in this lecture.</div>';
+  } else {
+    dg.innerHTML = data.key_definitions.map(d => `
+      <div class="def-card">
+        <div class="def-term">${d.term}</div>
+        <div class="def-text">${d.definition}</div>
+      </div>
+    `).join('');
+  }
+
+  // Questions
+  const ql = document.getElementById('questions-list');
+  if ((data.exam_questions || []).length === 0) {
+    ql.innerHTML = '<div class="empty-state">No exam questions generated for this lecture.</div>';
+  } else {
+    ql.innerHTML = data.exam_questions.map((q, i) => `
+      <div class="q-card">
+        <span class="q-num">Q${i + 1}</span>
+        <span class="q-text">${q}</span>
+      </div>
+    `).join('');
+  }
+
+  // Transcript
+  document.getElementById('transcript-box').textContent = data.transcript || '—';
+
+  // Metrics
+  const eval_ = data.evaluation || {};
+  const rouge = eval_.rouge_scores || {};
+  const mg = document.getElementById('metrics-grid');
+  mg.innerHTML = [
+    ['ROUGE-1', rouge.rouge1],
+    ['ROUGE-2', rouge.rouge2],
+    ['ROUGE-L', rouge.rougeL],
+    ['Segments', (data.metadata || {}).total_segments],
+    ['Words', (data.metadata || {}).total_words],
+    ['Duration', `${(data.metadata || {}).estimated_duration_minutes}m`],
+  ].map(([label, val]) => `
+    <div class="metric-card">
+      <div class="metric-value">${val !== undefined && val !== null ? val : '—'}</div>
+      <div class="metric-label">${label}</div>
+    </div>
+  `).join('');
+}
+
+// ── Tabs ──────────────────────────────────────────────────────
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    const names = ['summary', 'definitions', 'questions', 'transcript', 'metrics'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.add('active');
+}
+
+// ── Error ─────────────────────────────────────────────────────
+
+function showError(msg) {
+  document.getElementById('error-msg').textContent = msg;
+  document.getElementById('error-card').classList.add('visible');
+}
+
+function hideError() {
+  document.getElementById('error-card').classList.remove('visible');
+}
+
+// ── Reset ─────────────────────────────────────────────────────
+
+function resetAll() {
+  selectedFile = null;
+  currentJobId = null;
+  resultData = null;
+  if (pollInterval) clearInterval(pollInterval);
+
+  document.getElementById('selected-file').classList.remove('visible');
+  document.getElementById('process-row').style.display = 'none';
+  document.getElementById('upload-zone').style.display = 'block';
+  document.getElementById('progress-card').classList.remove('visible');
+  document.getElementById('results-section').classList.remove('visible');
+  hideError();
+
+  const btn = document.getElementById('process-btn');
+  btn.disabled = false;
+  btn.textContent = '⚡ Generate Notes';
+  document.getElementById('file-input').value = '';
+}
+
+// ── Download ──────────────────────────────────────────────────
+
+function downloadJSON() {
+  if (!resultData) return;
+  const blob = new Blob([JSON.stringify(resultData, null, 2)], { type: 'application/json' });
+  triggerDownload(blob, 'lecture-notes.json');
+}
+
+function downloadMarkdown() {
+  if (!resultData) return;
+  const md = buildMarkdown(resultData);
+  const blob = new Blob([md], { type: 'text/markdown' });
+  triggerDownload(blob, 'lecture-notes.md');
+}
+
+function buildMarkdown(data) {
+  const meta = data.metadata || {};
+  let md = `# Lecture Notes\n\n`;
+  md += `**Language:** ${meta.language} | **Duration:** ~${meta.estimated_duration_minutes} min | **Words:** ${meta.total_words}\n\n`;
+  md += `---\n\n## 📋 Summary\n\n${data.combined_summary}\n\n`;
+  md += `---\n\n## 📑 Sections\n\n`;
+  (data.sections || []).forEach(s => {
+    md += `### ${s.section}\n\n${s.summary}\n\n`;
+  });
+  md += `---\n\n## 📖 Key Definitions\n\n`;
+  (data.key_definitions || []).forEach(d => {
+    md += `**${d.term}** — ${d.definition}\n\n`;
+  });
+  md += `---\n\n## ❓ Exam Questions\n\n`;
+  (data.exam_questions || []).forEach((q, i) => {
+    md += `${i + 1}. ${q}\n`;
+  });
+  md += `\n---\n\n## 📝 Full Transcript\n\n${data.transcript}\n`;
+  return md;
+}
+
+function triggerDownload(blob, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Processing Lecture — LectureLens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=JetBrains+Mono:wght@300;400;500&family=Instrument+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: rgba(255,255,255,0.07);
+    --accent: #7c6dfa;
+    --accent2: #f0a060;
+    --accent3: #60d4b0;
+    --text: #e8e8f0;
+    --text-dim: #7878a0;
+    --text-dimmer: #404060;
+    --danger: #f06060;
+    --success: #60d4a0;
+    --mono: 'JetBrains Mono', monospace;
+    --serif: 'Playfair Display', serif;
+    --sans: 'Instrument Sans', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.6;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,109,250,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,109,250,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    position: relative;
+    z-index: 10;
+    padding: 28px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .logo-word {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-word span { color: var(--accent); }
+
+  .logo-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+    padding: 2px 8px;
+    border-radius: 3px;
+  }
+
+  .header-right {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dimmer);
+    display: flex;
+    gap: 24px;
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    background: var(--success);
+    border-radius: 50%;
+    margin-right: 6px;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 60px 24px 120px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 140px);
+  }
+
+  .loading-container {
+    text-align: center;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .spinner {
+    width: 120px;
+    height: 120px;
+    margin: 0 auto 40px;
+    position: relative;
+  }
+
+  .spinner-ring {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border: 3px solid transparent;
+    border-top-color: var(--accent);
+    border-right-color: var(--accent2);
+    border-radius: 50%;
+    animation: spin 1.5s linear infinite;
+  }
+
+  .spinner-ring:nth-child(2) {
+    width: 85%;
+    height: 85%;
+    top: 7.5%;
+    left: 7.5%;
+    border-top-color: var(--accent2);
+    border-right-color: var(--accent3);
+    animation: spin 2.2s linear infinite reverse;
+  }
+
+  .spinner-ring:nth-child(3) {
+    width: 70%;
+    height: 70%;
+    top: 15%;
+    left: 15%;
+    border-top-color: var(--accent3);
+    border-right-color: var(--accent);
+    animation: spin 1.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .loading-text {
+    font-family: var(--serif);
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    letter-spacing: -0.5px;
+  }
+
+  .loading-stage {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-bottom: 24px;
+    min-height: 20px;
+  }
+
+  .file-info {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-top: 32px;
+    max-width: 400px;
+  }
+
+  .file-info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+  }
+
+  .file-info-label {
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+
+  .file-info-value {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .progress-bar-track {
+    height: 6px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 6px;
+    overflow: hidden;
+    margin-top: 16px;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 6px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.6s ease;
+    width: 0%;
+    box-shadow: 0 0 12px rgba(124,109,250,0.5);
+  }
+
+  .error-container {
+    display: none;
+    text-align: center;
+  }
+
+  .error-container.visible {
+    display: block;
+  }
+
+  .error-icon {
+    font-size: 64px;
+    margin-bottom: 24px;
+    animation: shake 0.5s ease;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+
+  .error-title {
+    font-family: var(--serif);
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--danger);
+    margin-bottom: 12px;
+  }
+
+  .error-msg {
+    color: var(--text-dim);
+    font-size: 14px;
+    margin-bottom: 32px;
+    line-height: 1.6;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 28px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: none;
+    font-family: var(--sans);
+    letter-spacing: 0.3px;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+  }
+
+  .btn-primary:hover {
+    background: #6a5de8;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(124,109,250,0.35);
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  footer {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 32px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dimmer);
+  }
+
+  footer a { color: var(--accent); text-decoration: none; }
+
+  @media (max-width: 600px) {
+    header { padding: 20px; }
+    .header-right { display: none; }
+    main { padding: 40px 16px 80px; }
+    .spinner { width: 80px; height: 80px; }
+    .loading-text { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-word">Lecture<span>Lens</span></span>
+    <span class="logo-tag">v1.0</span>
+  </div>
+  <div class="header-right">
+    <span><span class="status-dot"></span>LOCAL SERVER</span>
+    <span>WHISPER + DISTILBART</span>
+  </div>
+</header>
+
+<main>
+  <!-- Loading Container -->
+  <div class="loading-container" id="loading-container">
+    <div class="spinner">
+      <div class="spinner-ring"></div>
+      <div class="spinner-ring"></div>
+      <div class="spinner-ring"></div>
+    </div>
+    <div class="loading-text">Processing Your Lecture</div>
+    <div class="loading-stage" id="loading-stage">Initializing...</div>
+    
+    <!-- File Info -->
+    <div class="file-info" id="file-info">
+      <div class="file-info-row">
+        <span class="file-info-label">Job ID</span>
+        <span class="file-info-value" id="job-id-display">—</span>
+      </div>
+      <div class="file-info-row">
+        <span class="file-info-label">Status</span>
+        <span class="file-info-value" id="status-display">Initializing</span>
+      </div>
+      <div class="file-info-row">
+        <span class="file-info-label">Progress</span>
+        <span class="file-info-value" id="progress-display">0%</span>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progress-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error Container -->
+  <div class="error-container" id="error-container">
+    <div class="error-icon">⚠</div>
+    <div class="error-title">Processing Failed</div>
+    <div class="error-msg" id="error-msg">An error occurred while processing your lecture.</div>
+    <button class="btn btn-primary" onclick="goBack()">↺ Try Again</button>
+  </div>
+</main>
+
+<footer>
+  LectureLens — AI Lecture-to-Notes Engine &nbsp;·&nbsp;
+  Built with <a href="#">FastAPI</a> + <a href="#">Whisper</a> + <a href="#">distilBART</a> &nbsp;·&nbsp;
+  Runs 100% locally
+</footer>
+
+<script>
+const API = 'http://localhost:8000/api';
+let jobId = null;
+let pollInterval = null;
+
+// Get job ID from URL
+function getJobId() {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('job_id');
+}
+
+// Initialize
+function init() {
+  jobId = getJobId();
+  if (!jobId) {
+    showError('No job ID provided. Redirecting to home...');
+    setTimeout(() => {
+      window.location.href = 'index.html';
+    }, 2000);
+    return;
+  }
+  
+  document.getElementById('job-id-display').textContent = jobId;
+  startPolling();
+}
+
+// Poll for job status
+function startPolling() {
+  pollInterval = setInterval(async () => {
+    try {
+      const res = await fetch(`${API}/status/${jobId}`);
+      if (!res.ok) throw new Error('Failed to fetch status');
+      
+      const job = await res.json();
+      
+      updateUI(job);
+      
+      if (job.status === 'completed') {
+        clearInterval(pollInterval);
+        // Redirect to results page after a brief delay
+        setTimeout(() => {
+          window.location.href = `results.html?job_id=${jobId}`;
+        }, 1000);
+      } else if (job.status === 'failed') {
+        clearInterval(pollInterval);
+        showError(job.error || 'Processing failed. Check backend logs.');
+      }
+    } catch (e) {
+      clearInterval(pollInterval);
+      showError('Could not connect to backend. Is the server running?');
+    }
+  }, 1500);
+}
+
+// Update UI with job status
+function updateUI(job) {
+  document.getElementById('status-display').textContent = capitalizeFirst(job.status);
+  document.getElementById('progress-display').textContent = job.progress + '%';
+  document.getElementById('progress-bar').style.width = job.progress + '%';
+  
+  // Stage mapping
+  const stages = {
+    'uploading': 'Uploading your file...',
+    'extracting': 'Extracting audio...',
+    'transcribing': 'Transcribing lecture with Whisper...',
+    'chunking': 'Preparing text segments...',
+    'summarizing': 'Generating summaries with distilBART...',
+    'extracting_definitions': 'Extracting key definitions...',
+    'generating_questions': 'Generating exam questions...',
+    'evaluating': 'Evaluating quality metrics...',
+    'completed': 'Processing complete!',
+    'failed': 'Processing failed'
+  };
+  
+  const stage = stages[job.stage] || job.stage;
+  document.getElementById('loading-stage').textContent = stage;
+}
+
+// Show error
+function showError(msg) {
+  document.getElementById('loading-container').style.display = 'none';
+  document.getElementById('error-container').classList.add('visible');
+  document.getElementById('error-msg').textContent = msg;
+  if (pollInterval) clearInterval(pollInterval);
+}
+
+// Go back to home
+function goBack() {
+  window.location.href = 'index.html';
+}
+
+// Helper: capitalize first letter
+function capitalizeFirst(str) {
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
+// Start on load
+window.addEventListener('load', init);
+</script>
+</body>
+</html>

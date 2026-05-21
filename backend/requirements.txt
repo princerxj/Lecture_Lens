@@ -1,0 +1,31 @@
+# ============================================================
+# AI Lecture-to-Notes Engine — Python Dependencies
+# ============================================================
+# Install with: pip install -r requirements.txt
+# Recommended Python: 3.10 or 3.11
+
+# ── Web Framework ────────────────────────────────────────────
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+python-multipart==0.0.9        # For file uploads
+
+# ── Deep Learning: Transcription ────────────────────────────
+openai-whisper==20231117       # Whisper STT (runs locally on CPU)
+torch==2.3.0                   # PyTorch CPU build
+torchaudio==2.3.0
+
+# ── Deep Learning: Summarization ────────────────────────────
+transformers==4.41.0           # HuggingFace Transformers (distilBART + T5)
+sentencepiece==0.2.0           # Tokenizer for T5
+
+# ── Audio Processing ─────────────────────────────────────────
+moviepy==1.0.3                 # Video → audio extraction
+pydub==0.25.1                  # Audio format conversion
+ffmpeg-python==0.2.0           # FFmpeg bindings (ffmpeg must be installed separately)
+
+# ── Evaluation Metrics ───────────────────────────────────────
+rouge-score==0.1.2             # ROUGE evaluation for summarization
+
+# ── Utilities ────────────────────────────────────────────────
+numpy==1.26.4
+tqdm==4.66.4                   # Progress bars (used by Whisper)
